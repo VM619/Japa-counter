@@ -1,0 +1,610 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#ea580c" />
+  <title>Shri Ram Japa Counter</title>
+
+  <!-- Optional: Loads TensorFlow.js only when a Teachable Machine MODEL_URL is set -->
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@1.3.1/dist/tf.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@tensorflow-models/speech-commands@0.4.0/dist/speech-commands.min.js"></script>
+
+  <style>
+    /* ============================================
+       COLORS & LOOKS — Edit these hex codes anytime
+       ============================================ */
+    :root {
+      --bg: #fff7ed;          /* Page background (warm cream) */
+      --card: #ffffff;        /* Card background */
+      --text: #431407;        /* Main text color */
+      --muted: #9a3412;       /* Subtext color */
+      --accent: #ea580c;      /* Main saffron button & ring color */
+      --accent-soft: #ffedd5; /* Soft button background */
+      --ring-bg: #fed7aa;     /* Empty circle ring color */
+      --border: #fed7aa;
+    }
+
+    body.dark {
+      --bg: #1c1917;
+      --card: #292524;
+      --text: #fef3c7;
+      --muted: #fdba74;
+      --accent: #f97316;
+      --accent-soft: #431407;
+      --ring-bg: #44403c;
+      --border: #57534e;
+    }
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      transition: background 0.2s, color 0.2s;
+    }
+
+    .card {
+      background: var(--card);
+      width: 100%;
+      max-width: 390px;
+      border-radius: 24px;
+      padding: 22px 20px;
+      box-shadow: 0 12px 30px rgba(154, 52, 18, 0.12);
+      border: 1px solid var(--border);
+      text-align: center;
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+
+    h1 {
+      font-size: 20px;
+      margin: 0;
+      font-weight: 800;
+    }
+
+    .icon-btn {
+      background: var(--accent-soft);
+      color: var(--muted);
+      border: none;
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .mode-row {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      margin-bottom: 14px;
+    }
+
+    .mode-btn {
+      background: var(--accent-soft);
+      color: var(--muted);
+      border: 1px solid transparent;
+      border-radius: 10px;
+      padding: 8px 4px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .mode-btn.active {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    /* Circular Mala Progress Ring */
+    .ring-wrap {
+      position: relative;
+      width: 220px;
+      height: 220px;
+      margin: 10px auto 12px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .ring-wrap svg {
+      transform: rotate(-90deg);
+      width: 100%;
+      height: 100%;
+    }
+
+    .ring-center {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .count-num {
+      font-size: 62px;
+      font-weight: 800;
+      line-height: 1;
+      color: var(--accent);
+    }
+
+    .count-sub {
+      font-size: 14px;
+      color: var(--muted);
+      margin-top: 6px;
+      font-weight: 600;
+    }
+
+    .status {
+      font-size: 13px;
+      color: var(--muted);
+      min-height: 18px;
+      margin-bottom: 10px;
+    }
+
+    .meter-wrap {
+      background: var(--accent-soft);
+      height: 8px;
+      border-radius: 99px;
+      overflow: hidden;
+      margin: 0 auto 14px;
+      width: 85%;
+    }
+
+    .meter-fill {
+      background: var(--accent);
+      height: 100%;
+      width: 0%;
+      transition: width 0.08s linear;
+    }
+
+    .primary-btn {
+      width: 100%;
+      background: var(--accent);
+      color: #ffffff;
+      border: none;
+      border-radius: 14px;
+      padding: 14px;
+      font-size: 16px;
+      font-weight: 700;
+      cursor: pointer;
+      margin-bottom: 10px;
+    }
+
+    .primary-btn.listening {
+      background: #dc2626;
+    }
+
+    .btn-row {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .sec-btn {
+      background: var(--accent-soft);
+      color: var(--text);
+      border: none;
+      border-radius: 12px;
+      padding: 10px 6px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+
+    .footer-tools {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      border-top: 1px solid var(--border);
+      padding-top: 12px;
+    }
+
+    .small-btn {
+      background: transparent;
+      color: var(--muted);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 6px 10px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .malas-badge {
+      display: inline-block;
+      background: var(--accent-soft);
+      color: var(--muted);
+      padding: 4px 12px;
+      border-radius: 99px;
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 8px;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="header">
+      <h1 id="appTitle">Shri Ram Japa</h1>
+      <button class="icon-btn" id="themeBtn">Dark</button>
+    </div>
+
+    <div class="mode-row">
+      <button class="mode-btn active" data-mode="word">Word</button>
+      <button class="mode-btn" data-mode="sound">Soft Sound</button>
+      <button class="mode-btn" data-mode="tap">Tap Only</button>
+    </div>
+
+    <div class="malas-badge">Malas Completed: <span id="malas">0</span></div>
+
+    <!-- Tap directly on the circle to count manually -->
+    <div class="ring-wrap" id="ringTap" aria-label="Tap to add count">
+      <svg viewBox="0 0 220 220">
+        <circle cx="110" cy="110" r="96" fill="none" stroke="var(--ring-bg)" stroke-width="14" />
+        <circle id="progressRing" cx="110" cy="110" r="96" fill="none" stroke="var(--accent)"
+          stroke-width="14" stroke-linecap="round"
+          stroke-dasharray="603.19" stroke-dashoffset="603.19" />
+      </svg>
+      <div class="ring-center">
+        <div class="count-num" id="count">0</div>
+        <div class="count-sub">/ <span id="targetLabel">108</span></div>
+      </div>
+    </div>
+
+    <div class="status" id="status">Tap circle or press Start Listening</div>
+    <div class="meter-wrap"><div class="meter-fill" id="meterFill"></div></div>
+
+    <button class="primary-btn" id="toggleBtn">Start Listening</button>
+
+    <div class="btn-row">
+      <button class="sec-btn" id="minusBtn">-1</button>
+      <button class="sec-btn" id="plusBtn">+1</button>
+      <button class="sec-btn" id="resetBtn">Reset</button>
+    </div>
+
+    <div class="footer-tools">
+      <button class="small-btn" id="soundToggleBtn">Bell: ON</button>
+      <button class="small-btn" id="vibeToggleBtn">Vibe: ON</button>
+      <button class="small-btn" id="testBellBtn">Test Bell</button>
+      <button class="small-btn" id="testVibeBtn">Test Vibe</button>
+    </div>
+  </div>
+
+  <script>
+    /* ============================================================
+       OWNER SETTINGS (LOCKED) — Only you can change these numbers
+       when you edit this file and re-upload to GitHub.
+       ============================================================ */
+    const CONFIG = {
+      APP_TITLE: "Shri Ram Japa",   // Title shown at the top
+      TARGET: 108,                  // Counts per 1 Mala
+      COOLDOWN_MS: 500,             // Pause between counts (half a second)
+      SOUND_THRESHOLD: 0.14,        // Mic sensitivity for "Soft Sound" mode (0.05 to 0.40)
+      TM_MODEL_URL: "",             // Optional: paste Teachable Machine URL here later
+      TM_TARGET_LABEL: "Ram",       // Exact class name in Teachable Machine
+      TM_CONFIDENCE: 0.78           // Confidence needed for custom model (0.50 to 0.95)
+    };
+
+    // ---- Saved State (stays on each person's phone) ----
+    let count = Number(localStorage.getItem("japa_count") || 0);
+    let malas = Number(localStorage.getItem("japa_malas") || 0);
+    let bellOn = localStorage.getItem("japa_bell") !== "false";
+    let vibeOn = localStorage.getItem("japa_vibe") !== "false";
+    let mode = "word"; // "word" | "sound" | "tap"
+    let listening = false;
+    let lastHitAt = 0;
+
+    // Audio / Recognition handles
+    let recognition = null;
+    let audioCtx = null;
+    let micStream = null;
+    let analyser = null;
+    let rafId = null;
+    let tmRecognizer = null;
+    let wakeLock = null;
+
+    // ---- DOM Elements ----
+    const RING_CIRC = 2 * Math.PI * 96; // ~603.19
+    const elCount = document.getElementById("count");
+    const elMalas = document.getElementById("malas");
+    const elTarget = document.getElementById("targetLabel");
+    const elRing = document.getElementById("progressRing");
+    const elStatus = document.getElementById("status");
+    const elMeter = document.getElementById("meterFill");
+    const elToggle = document.getElementById("toggleBtn");
+    const elBellBtn = document.getElementById("soundToggleBtn");
+    const elVibeBtn = document.getElementById("vibeToggleBtn");
+
+    document.getElementById("appTitle").textContent = CONFIG.APP_TITLE;
+    elTarget.textContent = CONFIG.TARGET;
+
+    function render() {
+      elCount.textContent = count;
+      elMalas.textContent = malas;
+      const pct = Math.min(count / CONFIG.TARGET, 1);
+      elRing.style.strokeDashoffset = RING_CIRC * (1 - pct);
+      elBellBtn.textContent = bellOn ? "Bell: ON" : "Bell: OFF";
+      elVibeBtn.textContent = vibeOn ? "Vibe: ON" : "Vibe: OFF";
+      localStorage.setItem("japa_count", count);
+      localStorage.setItem("japa_malas", malas);
+      localStorage.setItem("japa_bell", bellOn);
+      localStorage.setItem("japa_vibe", vibeOn);
+    }
+    render();
+
+    // ---- Bell Sound (synthesized temple bell, no MP3 needed) ----
+    function playMalaBell() {
+      if (!bellOn) return;
+      try {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        const ctx = new AudioContextClass();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(880, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(440, ctx.currentTime + 1.2);
+        gain.gain.setValueAtTime(0.28, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 1.4);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 1.45);
+      } catch (e) {
+        // Ignore if browser blocks audio
+      }
+    }
+
+    // ---- Vibration Helper ----
+    function buzz(pattern) {
+      if (vibeOn && navigator.vibrate) {
+        navigator.vibrate(pattern);
+      }
+    }
+
+    // ---- Keep Screen Awake While Chanting ----
+    async function requestWakeLock() {
+      try {
+        if ("wakeLock" in navigator) {
+          wakeLock = await navigator.wakeLock.request("screen");
+        }
+      } catch (e) {}
+    }
+
+    function releaseWakeLock() {
+      if (wakeLock) {
+        wakeLock.release().catch(() => {});
+        wakeLock = null;
+      }
+    }
+
+    // ---- Add +1 Count ----
+    function triggerHit(bypassCooldown = false) {
+      const now = Date.now();
+      if (!bypassCooldown && now - lastHitAt < CONFIG.COOLDOWN_MS) return;
+      lastHitAt = now;
+
+      count += 1;
+      if (count >= CONFIG.TARGET) {
+        malas += 1;
+        count = 0;
+        playMalaBell();
+        buzz([180, 80, 260, 80, 320]);
+        elStatus.textContent = "Mala completed!";
+      } else {
+        buzz(40);
+      }
+      render();
+    }
+
+    // ---- Stop Everything Cleanly ----
+    function stopAll() {
+      listening = false;
+      elToggle.textContent = "Start Listening";
+      elToggle.classList.remove("listening");
+      elMeter.style.width = "0%";
+      releaseWakeLock();
+
+      if (recognition) {
+        try { recognition.onend = null; recognition.stop(); } catch (e) {}
+        recognition = null;
+      }
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      if (micStream) {
+        micStream.getTracks().forEach(t => t.stop());
+        micStream = null;
+      }
+      if (audioCtx) {
+        audioCtx.close().catch(() => {});
+        audioCtx = null;
+      }
+      if (tmRecognizer) {
+        try { tmRecognizer.stopListening(); } catch (e) {}
+      }
+    }
+
+    // ---- Mode 1: Word Mode (uses Teachable Machine if URL is set, else Browser Speech) ----
+    async function startWordMode() {
+      if (CONFIG.TM_MODEL_URL) {
+        elStatus.textContent = "Loading voice model...";
+        try {
+          if (!tmRecognizer) {
+            const base = CONFIG.TM_MODEL_URL.endsWith("/") ? CONFIG.TM_MODEL_URL : CONFIG.TM_MODEL_URL + "/";
+            tmRecognizer = speechCommands.create("BROWSER_FFT", undefined, base + "model.json", base + "metadata.json");
+            await tmRecognizer.ensureModelLoaded();
+          }
+          const labels = tmRecognizer.wordLabels();
+          const idx = labels.findIndex(l => l.toLowerCase() === CONFIG.TM_TARGET_LABEL.toLowerCase());
+          if (idx === -1) {
+            elStatus.textContent = "Label not found in model.";
+            stopAll();
+            return;
+          }
+          elStatus.textContent = 'Listening for "' + CONFIG.TM_TARGET_LABEL + '"...';
+          tmRecognizer.listen(res => {
+            const score = res.scores[idx];
+            elMeter.style.width = Math.round(score * 100) + "%";
+            if (score >= CONFIG.TM_CONFIDENCE) triggerHit(false);
+          }, { probabilityThreshold: 0.5, overlapFactor: 0.5 });
+        } catch (e) {
+          elStatus.textContent = "Could not load voice model.";
+          stopAll();
+        }
+        return;
+      }
+
+      const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if (!SpeechRec) {
+        elStatus.textContent = "Word mode not supported here. Use Soft Sound or Tap.";
+        stopAll();
+        return;
+      }
+
+      recognition = new SpeechRec();
+      recognition.continuous = true;
+      recognition.interimResults = true;
+      recognition.lang = "hi-IN";
+
+      recognition.onresult = (event) => {
+        for (let i = event.resultIndex; i < event.results.length; i++) {
+          const text = event.results[i][0].transcript.toLowerCase();
+          if (/(ram|raam)|राम/.test(text)) {
+            elMeter.style.width = "100%";
+            setTimeout(() => { elMeter.style.width = "0%"; }, 180);
+            triggerHit(false);
+          }
+        }
+      };
+
+      recognition.onend = () => {
+        if (listening && mode === "word") {
+          try { recognition.start(); } catch (e) {}
+        }
+      };
+
+      try {
+        recognition.start();
+        elStatus.textContent = 'Listening for "Ram"...';
+      } catch (e) {
+        elStatus.textContent = "Mic permission denied or unavailable.";
+        stopAll();
+      }
+    }
+
+    // ---- Mode 2: Soft Sound / Rhythm Mode (100% offline mic volume) ----
+    async function startSoundMode() {
+      try {
+        micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContextClass();
+        const source = audioCtx.createMediaStreamSource(micStream);
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = 256;
+        source.connect(analyser);
+
+        const data = new Uint8Array(analyser.frequencyBinCount);
+        elStatus.textContent = "Listening to soft chant rhythm...";
+
+        const tick = () => {
+          if (!listening) return;
+          analyser.getByteTimeDomainData(data);
+          let sum = 0;
+          for (let i = 0; i < data.length; i++) {
+            const v = (data[i] - 128) / 128;
+            sum += v * v;
+          }
+          const rms = Math.sqrt(sum / data.length);
+          const barPct = Math.min(100, Math.round((rms / (CONFIG.SOUND_THRESHOLD * 2)) * 100));
+          elMeter.style.width = barPct + "%";
+
+          if (rms >= CONFIG.SOUND_THRESHOLD) {
+            triggerHit(false);
+          }
+          rafId = requestAnimationFrame(tick);
+        };
+        tick();
+      } catch (e) {
+        elStatus.textContent = "Please allow mic permission.";
+        stopAll();
+      }
+    }
+
+    // ---- UI Events ----
+    elToggle.onclick = async () => {
+      if (mode === "tap") {
+        triggerHit(true);
+        return;
+      }
+      if (listening) {
+        stopAll();
+        elStatus.textContent = "Paused";
+        return;
+      }
+      listening = true;
+      elToggle.textContent = "Stop Listening";
+      elToggle.classList.add("listening");
+      await requestWakeLock();
+      if (mode === "word") startWordMode();
+      else if (mode === "sound") startSoundMode();
+    };
+
+    document.querySelectorAll(".mode-btn").forEach(btn => {
+      btn.onclick = () => {
+        stopAll();
+        document.querySelectorAll(".mode-btn").forEach(b => b.classList.remove("active"));
+        btn.classList.add("active");
+        mode = btn.dataset.mode;
+        if (mode === "tap") {
+          elToggle.textContent = "Tap (+1)";
+          elStatus.textContent = "Tap the button or circle to count";
+        } else {
+          elToggle.textContent = "Start Listening";
+          elStatus.textContent = mode === "word" ? 'Ready for "Ram" word mode' : "Ready for soft sound mode";
+        }
+      };
+    });
+
+    document.getElementById("ringTap").onclick = () => triggerHit(true);
+    document.getElementById("plusBtn").onclick = () => triggerHit(true);
+    document.getElementById("minusBtn").onclick = () => { if (count > 0) count -= 1; render(); };
+    document.getElementById("resetBtn").onclick = () => {
+      if (confirm("Reset current count and malas?")) {
+        count = 0; malas = 0; render(); elStatus.textContent = "Reset to 0";
+      }
+    };
+
+    elBellBtn.onclick = () => { bellOn = !bellOn; render(); };
+    elVibeBtn.onclick = () => { vibeOn = !vibeOn; render(); };
+    document.getElementById("testBellBtn").onclick = () => {
+      const prev = bellOn; bellOn = true; playMalaBell(); bellOn = prev;
+    };
+    document.getElementById("testVibeBtn").onclick = () => {
+      if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
+    };
+
+    document.getElementById("themeBtn").onclick = (e) => {
+      document.body.classList.toggle("dark");
+      e.target.textContent = document.body.classList.contains("dark") ? "Light" : "Dark";
+    };
+  </script>
+</body>
+</html>
