@@ -385,6 +385,22 @@
     <div class="splash-title">Japa Studio</div>
     <div class="splash-sub">Focus • Rhythm • Stillness</div>
   </div>
+<script>
+  (function () {
+    function dismissSplash() {
+      const splash = document.getElementById("splashScreen");
+      if (!splash || splash.dataset.done) return;
+      splash.dataset.done = "1";
+      splash.classList.add("hide");
+      setTimeout(() => splash.remove(), 460);
+    }
+    window.addEventListener("DOMContentLoaded", () => setTimeout(dismissSplash, 900));
+    window.addEventListener("load", () => setTimeout(dismissSplash, 1100));
+    // Hard safety net so it can never stay stuck
+    setTimeout(dismissSplash, 2500);
+  })();
+</script>
+
 
   <div class="card">
     <div class="header">
