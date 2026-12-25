@@ -635,7 +635,7 @@ if (ctx.state === "suspended") await ctx.resume();
     }
 
     // ---- Mode 1: Word Mode (uses active profile label) ----
-        async function startWordMode() {
+            async function startWordMode() {
       const active = getActiveProfile();
       const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SpeechRec) {
@@ -644,12 +644,14 @@ if (ctx.state === "suspended") await ctx.resume();
         return;
       }
 
-      const tokens = active.label
-        .toLowerCase()
-        .split(/\s+/)
-        .map(t => t.replace(/[^a-z0-9\u0900-\u097f]/gi, ""))
-        .filter(Boolean);
-      if (active.id === "ram") tokens.push("raam", "राम");
+      const normalize = (s) =>
+        s.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, " ").replace(/\s+/g, " ").trim();
+
+      const targetNorm = normalize(active.label);
+      const tokens = targetNorm.split(" ").filter(Boolean);
+      const isMultiWord = tokens.length >= 2;
+      const phraseCooldown = isMultiWord ? Math.max(CONFIG.COOLDOWN_MS, 1200) : CONFIG.COOLDOWN_MS;
+      let lastPhraseHitAt = 0;
 
       recognition = new SpeechRec();
       recognition.continuous = true;
@@ -659,12 +661,25 @@ if (ctx.state === "suspended") await ctx.resume();
       recognition.onresult = (event) => {
         for (let i = event.resultIndex; i < event.results.length; i++) {
           const raw = event.results[i][0].transcript.trim();
-          const lower = raw.toLowerCase();
-          const matched = tokens.some(tok => tok && lower.includes(tok));
-          if (matched) {
+          const norm = normalize(raw);
+          if (!norm) continue;
+
+          let matched = false;
+          if (active.id === "ram" && !isMultiWord) {
+            matched = /(ram|raam|राम)/i.test(raw);
+          } else if (isMultiWord) {
+            const matchedCount = tokens.filter(t => norm.includes(t)).length;
+            matched = norm.includes(targetNorm) || matchedCount >= Math.ceil(tokens.length * 0.75);
+          } else {
+            matched = tokens.some(t => norm.includes(t));
+          }
+
+          const now = Date.now();
+          if (matched && now - lastPhraseHitAt >= phraseCooldown) {
+            lastPhraseHitAt = now;
             elMeter.style.width = "100%";
             setTimeout(() => { elMeter.style.width = "0%"; }, 180);
-            triggerHit(false);
+            triggerHit(true);
           } else if (event.results[i].isFinal && raw) {
             elStatus.textContent = `Heard "${raw}" (target: ${active.label})`;
           }
@@ -685,6 +700,7 @@ if (ctx.state === "suspended") await ctx.resume();
         stopAll();
       }
     }
+
 
 
     // ---- Mode 2: Voice Sample Matching ----
