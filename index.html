@@ -614,11 +614,11 @@ if (ctx.state === "suspended") await ctx.resume();
     elRecSampleBtn.onclick = async () => {
       const active = getActiveProfile();
       if (active.samples.length >= 3) {
-        active.samples = [];
-        saveProfiles();
-        syncProfileUI();
-        elStatus.textContent = `Cleared samples for "${active.label}". Tap Rec again.`;
-        return;
+  syncManageBar();
+  elStatus.textContent = `3/3 samples saved for "${active.label}". Tap Clear Voice to re-record.`;
+  return;
+}
+
       }
       stopAll();
       elRecSampleBtn.disabled = true;
