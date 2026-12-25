@@ -659,7 +659,6 @@ body.dark main {
         count = 0; malas = 0; render(); elStatus.textContent = "Reset to 0";
       }
     };
-
     elBellBtn.onclick = () => { bellOn = !bellOn; render(); };
     elVibeBtn.onclick = () => { vibeOn = !vibeOn; render(); };
     document.getElementById("testBellBtn").onclick = () => {
@@ -669,86 +668,83 @@ body.dark main {
       if (navigator.vibrate) navigator.vibrate([120, 60, 120]);
     };
 
-   const themeBtn = document.getElementById("themeBtn");
-const savedTheme = localStorage.getItem("japaTheme");
+    const themeBtn = document.getElementById("themeBtn");
+    const savedTheme = localStorage.getItem("japaTheme");
 
-function applyTheme(isDark) {
-  document.body.classList.toggle("dark", isDark);
-  themeBtn.textContent = isDark ? "Light" : "Dark";
-}
-
-if (savedTheme !== null) {
-  applyTheme(savedTheme === "dark");
-}
-
-themeBtn.onclick = () => {
-  const isDark = !document.body.classList.contains("dark");
-  applyTheme(isDark);
-  localStorage.setItem("japaTheme", isDark ? "dark" : "light");
-};
-(function () {
-  const ringTarget =
-    document.querySelector(".ring, .progress-ring, svg") ||
-    document.body.firstElementChild;
-  const countEl =
-    document.getElementById("count") ||
-    Array.from(document.querySelectorAll("div, span, h1, h2")).find((el) =>
-      /^\d+$/.test(el.textContent.trim()) && el.children.length === 0
-    );
-
-  if (ringTarget) ringTarget.classList.add("japa-ring-spark");
-
-  let lastCount = countEl ? Number(countEl.textContent.trim()) : 0;
-  let lastMalas = null;
-
-  function readMalas() {
-    const match = document.body.innerText.match(/Malas Completed:\s*(\d+)/i);
-    return match ? Number(match[1]) : 0;
-  }
-
-  function triggerSpark(isMala) {
-    if (countEl) {
-      countEl.classList.remove("japa-count-pop");
-      void countEl.offsetWidth;
-      countEl.classList.add("japa-count-pop");
+    function applyTheme(isDark) {
+      document.body.classList.toggle("dark", isDark);
+      themeBtn.textContent = isDark ? "Light" : "Dark";
     }
-    if (ringTarget) {
-      ringTarget.classList.remove("is-sparking");
-      void ringTarget.offsetWidth;
-      ringTarget.classList.add("is-sparking");
 
-      if (isMala) {
-        ringTarget.classList.remove("japa-mala-flash");
-        void ringTarget.offsetWidth;
-        ringTarget.classList.add("japa-mala-flash");
+    if (savedTheme !== null) {
+      applyTheme(savedTheme === "dark");
+    }
+
+    themeBtn.onclick = () => {
+      const isDark = !document.body.classList.contains("dark");
+      applyTheme(isDark);
+      localStorage.setItem("japaTheme", isDark ? "dark" : "light");
+    };
+
+    (function () {
+      const ringTarget = document.getElementById("ringTap") || document.querySelector(".ring-wrap");
+      const countEl = document.getElementById("count");
+
+      if (ringTarget) ringTarget.classList.add("japa-ring-spark");
+
+      let lastCount = countEl ? Number(countEl.textContent.trim()) : 0;
+      let lastMalas = null;
+
+      function readMalas() {
+        const el = document.getElementById("malas");
+        if (el) return Number(el.textContent.trim()) || 0;
+        const match = document.body.innerText.match(/Malas Completed:\s*(\d+)/i);
+        return match ? Number(match[1]) : 0;
       }
-    }
-  }
 
-  const observer = new MutationObserver(() => {
-    if (!countEl) return;
-    const nextCount = Number(countEl.textContent.trim());
-    const nextMalas = readMalas();
-    if (Number.isNaN(nextCount)) return;
+      function triggerSpark(isMala) {
+        if (countEl) {
+          countEl.classList.remove("japa-count-pop");
+          void countEl.offsetWidth;
+          countEl.classList.add("japa-count-pop");
+        }
+        if (ringTarget) {
+          ringTarget.classList.remove("is-sparking");
+          void ringTarget.offsetWidth;
+          ringTarget.classList.add("is-sparking");
 
-    if (lastMalas === null) lastMalas = nextMalas;
-
-    if (nextCount !== lastCount || nextMalas > lastMalas) {
-      const gainedMala = nextMalas > lastMalas;
-      if (nextCount > lastCount || gainedMala) {
-        triggerSpark(gainedMala);
+          if (isMala) {
+            ringTarget.classList.remove("japa-mala-flash");
+            void ringTarget.offsetWidth;
+            ringTarget.classList.add("japa-mala-flash");
+          }
+        }
       }
-      lastCount = nextCount;
-      lastMalas = nextMalas;
-    }
-  });
 
-  observer.observe(document.body, {
-    childList: true,
-    subtree: true,
-    characterData: true,
-  });
-})();
+      const observer = new MutationObserver(() => {
+        if (!countEl) return;
+        const nextCount = Number(countEl.textContent.trim());
+        const nextMalas = readMalas();
+        if (Number.isNaN(nextCount)) return;
+
+        if (lastMalas === null) lastMalas = nextMalas;
+
+        const gainedMala = nextMalas > lastMalas;
+        if (nextCount > lastCount || gainedMala) {
+          triggerSpark(gainedMala);
+        }
+        lastCount = nextCount;
+        lastMalas = nextMalas;
+      });
+
+      observer.observe(document.body, {
+        childList: true,
+        subtree: true,
+        characterData: true,
+      });
+    })();
   </script>
 </body>
 </html>
+
+    
