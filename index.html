@@ -325,6 +325,13 @@
       <button type="button" class="mode-btn" id="recSampleBtn">Rec (0/3)</button>
     </div>
 
+        <div id="manageWordBar" style="display:flex; justify-content:center; gap:10px; margin:-2px 0 10px; font-size:12px;">
+      <button type="button" class="small-btn" id="editMantraBtn">Rename</button>
+      <button type="button" class="small-btn" id="clearSamplesBtn">Clear Voice</button>
+      <button type="button" class="small-btn" id="deleteMantraBtn">Delete</button>
+    </div>
+
+
     <div class="malas-badge">Malas Completed: <span id="malas">0</span></div>
 
     <!-- Tap directly on the circle to count manually -->
@@ -548,8 +555,62 @@ if (ctx.state === "suspended") await ctx.resume();
         elRecSampleBtn.disabled = false;
       }
     };
+    const elEditMantraBtn = document.getElementById("editMantraBtn");
+    const elClearSamplesBtn = document.getElementById("clearSamplesBtn");
+    const elDeleteMantraBtn = document.getElementById("deleteMantraBtn");
+
+    function syncManageBar() {
+      const active = getActiveProfile();
+      elClearSamplesBtn.disabled = active.samples.length === 0;
+      elClearSamplesBtn.style.opacity = active.samples.length === 0 ? "0.45" : "1";
+    }
+
+    elEditMantraBtn.onclick = () => {
+      const active = getActiveProfile();
+      const next = prompt("Rename mantra or phrase:", active.label);
+      if (!next || !next.trim()) return;
+      active.label = next.trim();
+      saveProfiles();
+      syncProfileUI();
+      syncManageBar();
+      elStatus.textContent = `Renamed to "${active.label}" (voice samples kept)`;
+    };
+
+    elClearSamplesBtn.onclick = () => {
+      const active = getActiveProfile();
+      if (!active.samples.length) return;
+      active.samples = [];
+      saveProfiles();
+      syncProfileUI();
+      syncManageBar();
+      elStatus.textContent = `Cleared voice samples for "${active.label}"`;
+    };
+
+    elDeleteMantraBtn.onclick = () => {
+      const active = getActiveProfile();
+      if (profiles.length <= 1) {
+        if (!confirm(`Reset "${active.label}" to default and clear its samples?`)) return;
+        active.id = "japa";
+        active.label = "Japa";
+        active.samples = [];
+        activeProfileId = active.id;
+        saveProfiles();
+        syncProfileUI();
+        syncManageBar();
+        elStatus.textContent = 'Reset to "Japa"';
+        return;
+      }
+      if (!confirm(`Delete "${active.label}" and its saved samples?`)) return;
+      profiles = profiles.filter(p => p.id !== active.id);
+      activeProfileId = profiles[0].id;
+      saveProfiles();
+      syncProfileUI();
+      syncManageBar();
+      elStatus.textContent = `Deleted "${active.label}"`;
+    };
 
     syncProfileUI();
+    syncManageBar();
 
     // ---- Bell Sound ----
     function playMalaBell() {
