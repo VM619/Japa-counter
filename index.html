@@ -1,4 +1,5 @@
-<!doctype html>
+
+   <!doctype html>
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
@@ -319,6 +320,13 @@ body.dark main {
       <button class="mode-btn" data-mode="sound">Soft Sound</button>
       <button class="mode-btn" data-mode="tap">Tap Only</button>
     </div>
+    
+        <div class="mode-row" id="customWordBar" style="grid-template-columns: 1.4fr 1fr 1fr; margin-bottom: 10px;">
+      <select id="mantraSelect" class="mode-btn" style="padding: 8px 6px;"></select>
+      <button type="button" class="mode-btn" id="addMantraBtn">+ Word</button>
+      <button type="button" class="mode-btn" id="recSampleBtn">Rec (0/3)</button>
+    </div>
+
 
     <div class="malas-badge">Malas Completed: <span id="malas">0</span></div>
 
@@ -416,6 +424,62 @@ body.dark main {
       localStorage.setItem("japa_vibe", vibeOn);
     }
     render();
+    
+        const PROFILE_KEY = "japa_profiles_v1";
+    const ACTIVE_PROFILE_KEY = "japa_active_profile_v1";
+
+    let profiles = JSON.parse(localStorage.getItem(PROFILE_KEY) || "null") || [
+      { id: "ram", label: "Shri Ram", samples: [] }
+    ];
+    let activeProfileId = localStorage.getItem(ACTIVE_PROFILE_KEY) || profiles[0].id;
+
+    function getActiveProfile() {
+      return profiles.find(p => p.id === activeProfileId) || profiles[0];
+    }
+
+    function saveProfiles() {
+      localStorage.setItem(PROFILE_KEY, JSON.stringify(profiles));
+      localStorage.setItem(ACTIVE_PROFILE_KEY, activeProfileId);
+    }
+
+    const elMantraSelect = document.getElementById("mantraSelect");
+    const elAddMantraBtn = document.getElementById("addMantraBtn");
+    const elRecSampleBtn = document.getElementById("recSampleBtn");
+
+    function syncProfileUI() {
+      const active = getActiveProfile();
+      elMantraSelect.innerHTML = "";
+      profiles.forEach(p => {
+        const opt = document.createElement("option");
+        opt.value = p.id;
+        opt.textContent = p.label;
+        if (p.id === active.id) opt.selected = true;
+        elMantraSelect.appendChild(opt);
+      });
+      elRecSampleBtn.textContent = `Rec (${active.samples.length}/3)`;
+    }
+
+    elMantraSelect.onchange = () => {
+      activeProfileId = elMantraSelect.value;
+      saveProfiles();
+      syncProfileUI();
+      elStatus.textContent = `Switched to "${getActiveProfile().label}"`;
+    };
+
+    elAddMantraBtn.onclick = () => {
+      const name = prompt("Enter word or mantra to save (e.g. Om, Waheguru):");
+      if (!name || !name.trim()) return;
+      const clean = name.trim();
+      const id = clean.toLowerCase().replace(/[^a-z0-9]+/g, "-") + "-" + Date.now().toString(36);
+      profiles.push({ id, label: clean, samples: [] });
+      activeProfileId = id;
+      saveProfiles();
+      syncProfileUI();
+      elStatus.textContent = `Added "${clean}" — tap Rec to record 3 samples`;
+    };
+
+    syncProfileUI();
+
 
     // ---- Bell Sound (synthesized temple bell, no MP3 needed) ----
     function playMalaBell() {
@@ -555,7 +619,7 @@ body.dark main {
       recognition.onresult = (event) => {
         for (let i = event.resultIndex; i < event.results.length; i++) {
           const text = event.results[i][0].transcript.toLowerCase();
-          if (/(ram|raam)|राम/.test(text)) {
+          if (/(ram|raam)|राम/.test(text)) {
             elMeter.style.width = "100%";
             setTimeout(() => { elMeter.style.width = "0%"; }, 180);
             triggerHit(false);
@@ -659,7 +723,7 @@ body.dark main {
         count = 0; malas = 0; render(); elStatus.textContent = "Reset to 0";
       }
     };
-    elBellBtn.onclick = () => { bellOn = !bellOn; render(); };
+        elBellBtn.onclick = () => { bellOn = !bellOn; render(); };
     elVibeBtn.onclick = () => { vibeOn = !vibeOn; render(); };
     document.getElementById("testBellBtn").onclick = () => {
       const prev = bellOn; bellOn = true; playMalaBell(); bellOn = prev;
@@ -746,5 +810,3 @@ body.dark main {
   </script>
 </body>
 </html>
-
-    
