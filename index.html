@@ -366,7 +366,8 @@
       TARGET: 108,
       COOLDOWN_MS: 550,
       SOUND_THRESHOLD: 0.14,
-      VOICE_SIMILARITY_THRESHOLD: 0.84,
+      VOICE_SIMILARITY_THRESHOLD: 0.76,
+      SPEECH_LANG: "en-IN",
       TM_MODEL_URL: "",
       TM_TARGET_LABEL: "Ram",
       TM_CONFIDENCE: 0.78
@@ -633,7 +634,7 @@
     }
 
     // ---- Mode 1: Word Mode (uses active profile label) ----
-    async function startWordMode() {
+        async function startWordMode() {
       const active = getActiveProfile();
       const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SpeechRec) {
@@ -642,22 +643,29 @@
         return;
       }
 
-      const escaped = active.label.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      const extraRam = active.id === "ram" ? "|raam|राम" : "";
-      const matcher = new RegExp(`(${escaped}${extraRam})`, "i");
+      const tokens = active.label
+        .toLowerCase()
+        .split(/\s+/)
+        .map(t => t.replace(/[^a-z0-9\u0900-\u097f]/gi, ""))
+        .filter(Boolean);
+      if (active.id === "ram") tokens.push("raam", "राम");
 
       recognition = new SpeechRec();
       recognition.continuous = true;
       recognition.interimResults = true;
-      recognition.lang = "hi-IN";
+      recognition.lang = CONFIG.SPEECH_LANG || "en-IN";
 
       recognition.onresult = (event) => {
         for (let i = event.resultIndex; i < event.results.length; i++) {
-          const text = event.results[i][0].transcript;
-          if (matcher.test(text)) {
+          const raw = event.results[i][0].transcript.trim();
+          const lower = raw.toLowerCase();
+          const matched = tokens.some(tok => tok && lower.includes(tok));
+          if (matched) {
             elMeter.style.width = "100%";
             setTimeout(() => { elMeter.style.width = "0%"; }, 180);
             triggerHit(false);
+          } else if (event.results[i].isFinal && raw) {
+            elStatus.textContent = `Heard "${raw}" (target: ${active.label})`;
           }
         }
       };
@@ -676,6 +684,7 @@
         stopAll();
       }
     }
+
 
     // ---- Mode 2: Voice Sample Matching ----
     async function startVoiceMatchMode() {
