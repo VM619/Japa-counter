@@ -303,6 +303,7 @@
         animation: none !important;
       }
     }
+
     /* Opening Splash Screen */
     #splashScreen {
       position: fixed;
@@ -376,35 +377,32 @@
         transform: none !important;
       }
     }
-
   </style>
 </head>
 <body>
-  <div id="splashScreen" aria-hidden="true">
+  <div id="splashScreen" aria-hidden="true" onclick="this.classList.add('hide')">
     <div class="splash-ring"></div>
     <div class="splash-title">Japa Studio</div>
     <div class="splash-sub">Focus • Rhythm • Stillness</div>
   </div>
-<script>
-  (function () {
-    function dismissSplash() {
-      const splash = document.getElementById("splashScreen");
-      if (!splash || splash.dataset.done) return;
-      splash.dataset.done = "1";
-      splash.classList.add("hide");
-      setTimeout(() => splash.remove(), 460);
-    }
-    window.addEventListener("DOMContentLoaded", () => setTimeout(dismissSplash, 900));
-    window.addEventListener("load", () => setTimeout(dismissSplash, 1100));
-    // Hard safety net so it can never stay stuck
-    setTimeout(dismissSplash, 2500);
-  })();
-</script>
-
+  <script>
+    (function () {
+      function dismissSplash() {
+        const splash = document.getElementById("splashScreen");
+        if (!splash || splash.dataset.done) return;
+        splash.dataset.done = "1";
+        splash.classList.add("hide");
+        setTimeout(() => splash.remove(), 460);
+      }
+      window.addEventListener("DOMContentLoaded", () => setTimeout(dismissSplash, 900));
+      window.addEventListener("load", () => setTimeout(dismissSplash, 1100));
+      setTimeout(dismissSplash, 2500);
+    })();
+  </script>
 
   <div class="card">
     <div class="header">
-      <h1 id="appTitle">Shri Ram Japa</h1>
+      <h1 id="appTitle">Japa Studio</h1>
       <button class="icon-btn" id="themeBtn">Dark</button>
     </div>
 
@@ -421,12 +419,11 @@
       <button type="button" class="mode-btn" id="recSampleBtn">Rec (0/3)</button>
     </div>
 
-        <div id="manageWordBar" style="display:flex; justify-content:center; gap:10px; margin:-2px 0 10px; font-size:12px;">
+    <div id="manageWordBar" style="display:flex; justify-content:center; gap:10px; margin:-2px 0 10px; font-size:12px;">
       <button type="button" class="small-btn" id="editMantraBtn">Rename</button>
       <button type="button" class="small-btn" id="clearSamplesBtn">Clear Voice</button>
       <button type="button" class="small-btn" id="deleteMantraBtn">Delete</button>
     </div>
-
 
     <div class="malas-badge">Malas Completed: <span id="malas">0</span></div>
 
@@ -524,7 +521,7 @@
     render();
 
     // ---- Custom Mantra Profiles & Voice Samples ----
-        const PROFILE_KEY = "japa_profiles_v1";
+    const PROFILE_KEY = "japa_profiles_v1";
     const ACTIVE_PROFILE_KEY = "japa_active_profile_v1";
 
     function loadProfiles() {
@@ -544,7 +541,6 @@
     let profiles = loadProfiles();
     let activeProfileId = localStorage.getItem(ACTIVE_PROFILE_KEY) || profiles[0].id;
 
-
     function getActiveProfile() {
       return profiles.find(p => p.id === activeProfileId) || profiles[0];
     }
@@ -561,6 +557,16 @@
     const elMantraSelect = document.getElementById("mantraSelect");
     const elAddMantraBtn = document.getElementById("addMantraBtn");
     const elRecSampleBtn = document.getElementById("recSampleBtn");
+    const elEditMantraBtn = document.getElementById("editMantraBtn");
+    const elClearSamplesBtn = document.getElementById("clearSamplesBtn");
+    const elDeleteMantraBtn = document.getElementById("deleteMantraBtn");
+
+    function syncManageBar() {
+      const active = getActiveProfile();
+      const isEmpty = !active.samples || active.samples.length === 0;
+      elClearSamplesBtn.disabled = isEmpty;
+      elClearSamplesBtn.style.opacity = isEmpty ? "0.45" : "1";
+    }
 
     function syncProfileUI() {
       const active = getActiveProfile();
@@ -573,6 +579,7 @@
         elMantraSelect.appendChild(opt);
       });
       elRecSampleBtn.textContent = `Rec (${active.samples.length}/3)`;
+      syncManageBar();
     }
 
     function normalizeVector(arr) {
@@ -591,7 +598,7 @@
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const AudioCtx = window.AudioContext || window.webkitAudioContext;
       const ctx = new AudioCtx();
-if (ctx.state === "suspended") await ctx.resume();
+      if (ctx.state === "suspended") await ctx.resume();
       const src = ctx.createMediaStreamSource(stream);
       const analyserNode = ctx.createAnalyser();
       analyserNode.fftSize = 128;
@@ -643,18 +650,16 @@ if (ctx.state === "suspended") await ctx.resume();
     elRecSampleBtn.onclick = async () => {
       const active = getActiveProfile();
       if (active.samples.length >= 3) {
-  syncManageBar();
-  elStatus.textContent = `3/3 samples saved for "${active.label}". Tap Clear Voice to re-record.`;
-  return;
-}
-
+        syncManageBar();
+        elStatus.textContent = `3/3 samples saved for "${active.label}". Tap Clear Voice to re-record.`;
+        return;
       }
       stopAll();
       elRecSampleBtn.disabled = true;
       elStatus.textContent = `Speak "${active.label}" now (${active.samples.length + 1}/3)...`;
       try {
         const vec = await captureVoiceVector(700);
-        active.samples.push(vec);
+     active.samples.push(vec);
         saveProfiles();
         syncProfileUI();
         elStatus.textContent = `Saved sample ${active.samples.length}/3 for "${active.label}"`;
@@ -662,17 +667,9 @@ if (ctx.state === "suspended") await ctx.resume();
         elStatus.textContent = "Mic blocked or unavailable for recording.";
       } finally {
         elRecSampleBtn.disabled = false;
+        syncManageBar();
       }
     };
-    const elEditMantraBtn = document.getElementById("editMantraBtn");
-    const elClearSamplesBtn = document.getElementById("clearSamplesBtn");
-    const elDeleteMantraBtn = document.getElementById("deleteMantraBtn");
-
-    function syncManageBar() {
-      const active = getActiveProfile();
-      elClearSamplesBtn.disabled = active.samples.length === 0;
-      elClearSamplesBtn.style.opacity = active.samples.length === 0 ? "0.45" : "1";
-    }
 
     elEditMantraBtn.onclick = () => {
       const active = getActiveProfile();
@@ -681,7 +678,6 @@ if (ctx.state === "suspended") await ctx.resume();
       active.label = next.trim();
       saveProfiles();
       syncProfileUI();
-      syncManageBar();
       elStatus.textContent = `Renamed to "${active.label}" (voice samples kept)`;
     };
 
@@ -691,38 +687,34 @@ if (ctx.state === "suspended") await ctx.resume();
       active.samples = [];
       saveProfiles();
       syncProfileUI();
-      syncManageBar();
       elStatus.textContent = `Cleared voice samples for "${active.label}"`;
     };
 
     elDeleteMantraBtn.onclick = () => {
       const active = getActiveProfile();
+      const deletedLabel = active.label;
       if (profiles.length <= 1) {
-        if (!confirm(`Reset "${active.label}" to default and clear its samples?`)) return;
+        if (!confirm(`Reset "${deletedLabel}" to default and clear its samples?`)) return;
         active.id = "japa";
         active.label = "Japa";
         active.samples = [];
         activeProfileId = active.id;
         saveProfiles();
         syncProfileUI();
-        syncManageBar();
         elStatus.textContent = 'Reset to "Japa"';
         return;
       }
-      if (!confirm(`Delete "${active.label}" and its saved samples?`)) return;
+      if (!confirm(`Delete "${deletedLabel}" and its saved samples?`)) return;
       profiles = profiles.filter(p => p.id !== active.id);
       activeProfileId = profiles[0].id;
       saveProfiles();
       syncProfileUI();
-      syncManageBar();
-      elStatus.textContent = `Deleted "${active.label}"`;
+      elStatus.textContent = `Deleted "${deletedLabel}"`;
     };
 
     syncProfileUI();
-    syncManageBar();
 
     // ---- Bell Sound ----
-
     function playMalaBell() {
       if (!bellOn) return;
       try {
@@ -736,7 +728,6 @@ if (ctx.state === "suspended") await ctx.resume();
         master.gain.exponentialRampToValueAtTime(0.24, now + 0.045);
         master.gain.exponentialRampToValueAtTime(0.0008, now + 3.4);
 
-        // Warm low-pass filter so the initial strike stays velvet, never harsh
         const filter = ctx.createBiquadFilter();
         filter.type = "lowpass";
         filter.frequency.setValueAtTime(2200, now);
@@ -745,7 +736,6 @@ if (ctx.state === "suspended") await ctx.resume();
         master.connect(filter);
         filter.connect(ctx.destination);
 
-        // Singing-bowl partials: fundamental, fifth, octave, and faint shimmer
         const partials = [
           { freq: 264, amp: 1.0,  decay: 3.4, detune: -2 },
           { freq: 396, amp: 0.42, decay: 2.5, detune: 3  },
@@ -842,7 +832,7 @@ if (ctx.state === "suspended") await ctx.resume();
     }
 
     // ---- Mode 1: Word Mode (uses active profile label) ----
-            async function startWordMode() {
+    async function startWordMode() {
       const active = getActiveProfile();
       const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
       if (!SpeechRec) {
@@ -908,8 +898,6 @@ if (ctx.state === "suspended") await ctx.resume();
       }
     }
 
-
-
     // ---- Mode 2: Voice Sample Matching ----
     async function startVoiceMatchMode() {
       const active = getActiveProfile();
@@ -923,7 +911,7 @@ if (ctx.state === "suspended") await ctx.resume();
         micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
         const AudioContextClass = window.AudioContext || window.webkitAudioContext;
         audioCtx = new AudioContextClass();
- if (audioCtx.state === "suspended") await audioCtx.resume();
+        if (audioCtx.state === "suspended") await audioCtx.resume();
         const source = audioCtx.createMediaStreamSource(micStream);
         analyser = audioCtx.createAnalyser();
         analyser.fftSize = 128;
@@ -969,7 +957,7 @@ if (ctx.state === "suspended") await ctx.resume();
         micStream = await navigator.mediaDevices.getUserMedia({ audio: true });
         const AudioContextClass = window.AudioContext || window.webkitAudioContext;
         audioCtx = new AudioContextClass();
- if (audioCtx.state === "suspended") await audioCtx.resume();
+        if (audioCtx.state === "suspended") await audioCtx.resume();
         const source = audioCtx.createMediaStreamSource(micStream);
         analyser = audioCtx.createAnalyser();
         analyser.fftSize = 256;
@@ -1131,18 +1119,6 @@ if (ctx.state === "suspended") await ctx.resume();
         characterData: true
       });
     })();
-    // Dismiss opening splash smoothly
-    window.addEventListener("load", () => {
-      const splash = document.getElementById("splashScreen");
-      if (!splash) return;
-      setTimeout(() => {
-        splash.classList.add("hide");
-        setTimeout(() => splash.remove(), 460);
-      }, 1100);
-    });
-
   </script>
 </body>
 </html>
-   
-  
