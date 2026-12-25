@@ -524,13 +524,26 @@
     render();
 
     // ---- Custom Mantra Profiles & Voice Samples ----
-    const PROFILE_KEY = "japa_profiles_v1";
+        const PROFILE_KEY = "japa_profiles_v1";
     const ACTIVE_PROFILE_KEY = "japa_active_profile_v1";
 
-    let profiles = JSON.parse(localStorage.getItem(PROFILE_KEY) || "null") || [
-      { id: "ram", label: "Shri Ram", samples: [] }
-    ];
+    function loadProfiles() {
+      try {
+        const parsed = JSON.parse(localStorage.getItem(PROFILE_KEY) || "null");
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed.map((p, i) => ({
+            id: String(p.id || `profile-${i}`),
+            label: String(p.label || "Shri Ram"),
+            samples: Array.isArray(p.samples) ? p.samples : []
+          }));
+        }
+      } catch (e) {}
+      return [{ id: "ram", label: "Shri Ram", samples: [] }];
+    }
+
+    let profiles = loadProfiles();
     let activeProfileId = localStorage.getItem(ACTIVE_PROFILE_KEY) || profiles[0].id;
+
 
     function getActiveProfile() {
       return profiles.find(p => p.id === activeProfileId) || profiles[0];
